@@ -13,7 +13,7 @@ let cy = 0;
 
 const mouse = { x: -9999, y: -9999 };
 const MOUSE_RADIUS = 90;
-const TEXT = '我爱你，袁可欣';
+const TEXT_LINES = ['我爱你', '袁可欣'];
 const TEXT_DURATION = 3000;
 
 let particles = [];
@@ -94,7 +94,7 @@ function sampleHeartPoint() {
 // ---------- 生成粒子 ----------
 function initParticles() {
   const density = 0.0016; // 每像素粒子密度
-  const count = Math.min(3000, Math.max(350, Math.floor(W * H * density)));
+  const count = Math.min(3000, Math.max(1000, Math.floor(W * H * density)));
   particles = [];
 
   const bottom = '#c7003e';
@@ -128,27 +128,42 @@ function initParticles() {
   }
 }
 
-// ---------- 生成文字目标点（我爱你，袁可欣） ----------
+// ---------- 生成文字目标点（我爱你，袁可欣，拆成两行更清晰） ----------
 function buildTextPoints() {
-  // 文字放大，并保证宽度不溢出
-  let fontSize = Math.min(W, H) * 0.18;
-  const maxByWidth = (W * 0.90) / 6.5;
-  if (fontSize > maxByWidth) fontSize = maxByWidth;
-  const font = `${fontSize}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+  const baseSize = 200;
+  const lineHeightRatio = 1.35;
+  const fontAt = (size) =>
+    `${size}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
 
   const tmp = document.createElement('canvas');
   const tctx = tmp.getContext('2d');
-  tctx.font = font;
-  const tw = Math.ceil(tctx.measureText(TEXT).width);
-  const th = Math.ceil(fontSize * 1.3);
+  tctx.font = fontAt(baseSize);
+
+  // 测量最宽一行的宽度
+  let maxW = 0;
+  for (const line of TEXT_LINES) {
+    maxW = Math.max(maxW, tctx.measureText(line).width);
+  }
+  const totalH = baseSize * lineHeightRatio * TEXT_LINES.length;
+
+  // 按宽、高共同缩放，保证不溢出
+  const scale = Math.min((W * 0.85) / maxW, (H * 0.55) / totalH);
+  const fontSize = baseSize * scale;
+  const tw = Math.max(1, Math.ceil(maxW * scale));
+  const th = Math.max(1, Math.ceil(totalH * scale));
 
   tmp.width = tw;
   tmp.height = th;
-  tctx.font = font; // canvas 尺寸改变后需重新设置
+  tctx.font = fontAt(fontSize);
   tctx.fillStyle = '#fff';
+  tctx.textAlign = 'center';
   tctx.textBaseline = 'middle';
-  tctx.textAlign = 'left';
-  tctx.fillText(TEXT, 0, th / 2);
+
+  // 逐行绘制（垂直居中、水平居中）
+  const perLine = th / TEXT_LINES.length;
+  TEXT_LINES.forEach((line, i) => {
+    tctx.fillText(line, tw / 2, perLine * i + perLine / 2);
+  });
 
   const imageData = tctx.getImageData(0, 0, tw, th);
   const data = imageData.data;
